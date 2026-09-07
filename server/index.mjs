@@ -9,7 +9,7 @@ import multer from 'multer'
 import { Resend } from 'resend'
 import { retrieveFinancialContext } from './financial-knowledge.mjs'
 
-const required = ['MYSQL_URL', 'AUTH_SESSION_SECRET', 'AUTH_CODE_SECRET', 'RESEND_API_KEY', 'EMAIL_FROM', 'OPENAI_API_KEY']
+const required = ['MYSQL_URL', 'AUTH_SESSION_SECRET', 'AUTH_CODE_SECRET', 'RESEND_API_KEY', 'EMAIL_FROM', 'OPENROUTER_API_KEY']
 const missing = required.filter((name) => !process.env[name])
 if (missing.length) {
   throw new Error(`缺少服务端环境变量：${missing.join(', ')}`)
@@ -24,9 +24,9 @@ const config = {
   environment: process.env.NODE_ENV || 'development',
   isProduction: process.env.NODE_ENV === 'production',
   ai: {
-    apiKey: process.env.OPENAI_API_KEY,
-    baseUrl: (process.env.OPENAI_BASE_URL || 'https://api.openai-next.com/v1').replace(/\/+$/, ''),
-    model: process.env.OPENAI_MODEL || 'gpt-5',
+    apiKey: process.env.OPENROUTER_API_KEY,
+    baseUrl: (process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1').replace(/\/+$/, ''),
+    model: process.env.OPENROUTER_MODEL || 'deepseek/deepseek-v4-flash-0731',
   },
   cos: {
     secretId: process.env.COS_SECRET_ID,

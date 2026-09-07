@@ -1,4 +1,4 @@
-// OpenAI-compatible transit client (openai-next)
+// OpenAI-compatible transit client (OpenRouter via server proxy)
 // Provides three levels: text / JSON-structured / streaming
 
 const AI_PATH = '/api/ai'

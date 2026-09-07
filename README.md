@@ -24,7 +24,7 @@
 - `pdfjs-dist` — 浏览器端 PDF 解析
 - `react-markdown` — 计划书渲染
 - 手写 SVG 雷达图
-- AI：OpenAI 兼容中转（`api.openai-next.com`），模型 `gpt-5`
+- AI：OpenRouter（OpenAI 兼容），默认模型 `deepseek/deepseek-v4-flash-0731`
 
 ## 本地运行
 
@@ -46,11 +46,11 @@ npm run dev            # 终端二：Vite，默认 :5173
 - `COS_SECRET_ID`、`COS_SECRET_KEY`：腾讯云 API 密钥，仅服务端使用。
 - `COS_REGION`：COS 存储桶地域，例如 `ap-guangzhou`。
 - `COS_BUCKET`：COS 存储桶名称（包含 AppID 后缀）。
-- `OPENAI_API_KEY`：仅由 Node 服务端使用的 OpenAI 兼容接口密钥。
-- `OPENAI_BASE_URL`：OpenAI 兼容接口地址，默认 `https://api.openai-next.com/v1`。
-- `OPENAI_MODEL`：模型名称，默认 `gpt-5`。
+- `OPENROUTER_API_KEY`：OpenRouter API key（`sk-or-v1-…`），仅 Node 服务端使用。
+- `OPENROUTER_BASE_URL`：OpenRouter 接口地址，默认 `https://openrouter.ai/api/v1`。
+- `OPENROUTER_MODEL`：OpenRouter 模型名，默认 `deepseek/deepseek-v4-flash-0731`。
 
-AI 请求现在由 Node 服务端代理，密钥不会打进浏览器，也不需要配置 Vite 的构建参数。生产环境只需注入上述 `OPENAI_*` 运行时环境变量，并重启服务。
+AI 请求现在由 Node 服务端代理，密钥不会打进浏览器，也不需要配置 Vite 的构建参数。生产环境只需注入上述 `OPENROUTER_*` 运行时环境变量，并重启服务。
 
 ## 演示脚本
 
