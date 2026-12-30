@@ -1,0 +1,40 @@
+name: Publish guest site
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: guest-production
+  cancel-in-progress: true
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --include=dev
+      - run: npm run build -- --mode guest
+      - name: Publish compiled files and checksums
+        run: |
+          test -s dist/index.html
+          grep -q '进入访客工作台' dist/assets/*.js
+          node scripts/guest-manifest.mjs
+          export GIT_INDEX_FILE="$RUNNER_TEMP/site-index"
+          git --work-tree="$PWD/dist" add -f -- .
+          tree=$(git write-tree)
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          parent=()
+          if git ls-remote --exit-code origin refs/heads/guest-dist; then
+            git fetch --depth=1 origin refs/heads/guest-dist
+            parent=(-p FETCH_HEAD)
+          fi
+          commit=$(git commit-tree "$tree" "${parent[@]}" -m "Publish $GITHUB_SHA")
+          git push origin "$commit:refs/heads/guest-dist"
