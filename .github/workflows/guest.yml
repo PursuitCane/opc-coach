@@ -1,52 +1,61 @@
-name: Publish guest site
+name: Deploy guest image to Zeabur
 on:
   push:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
+  packages: write
 concurrency:
   group: guest-production
   cancel-in-progress: true
+env:
+  IMAGE: ghcr.io/pursuitcane/opc-coach-guest
+  VERSION: 1.0.${{ github.run_number }}
 jobs:
   publish:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
       - run: npm ci --include=dev
       - run: npm run build -- --mode guest
-      - name: Publish compiled files and checksums
+      - name: Build and smoke-test guest container
         run: |
           test -s dist/index.html
           grep -q '进入访客工作台' dist/assets/*.js
-          node scripts/guest-manifest.mjs
-          export GIT_INDEX_FILE="$RUNNER_TEMP/site-index"
-          git --work-tree="$PWD/dist" add -f -- .
-          tree=$(git write-tree)
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          parent=()
-          if git ls-remote --exit-code origin refs/heads/guest-dist; then
-            git fetch --depth=1 origin refs/heads/guest-dist
-            parent=(-p FETCH_HEAD)
-          fi
-          commit=$(git commit-tree "$tree" "${parent[@]}" -m "Publish $GITHUB_SHA")
-          git push origin "$commit:refs/heads/guest-dist"
-      - name: Verify live guest revision
+          echo "$GITHUB_SHA" > dist/version.txt
+          rsync -rc --compare-dest="$PWD/public" dist/ compiled/
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.revision=$GITHUB_SHA -X main.version=$VERSION" -o guest-server deploy/guest/main.go
+          docker build -f deploy/guest/Dockerfile --build-arg REVISION="$GITHUB_SHA" -t "$IMAGE:$VERSION" .
+          docker run -d --name guest-test -p 127.0.0.1:8080:8080 "$IMAGE:$VERSION"
+          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8080/api/health | jq -e --arg sha "$GITHUB_SHA" '.ok and .revision == $sha'
+          curl -fsS http://127.0.0.1:8080/ | grep -q 'OPC Coach'
+          docker stop guest-test
+      - name: Push versioned image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          for attempt in {1..30}; do
-            if curl --fail --silent --show-error --max-time 8 "https://opccoach.niumajunshi.com/api/health?rev=$GITHUB_SHA" |
-              jq -e --arg sha "$GITHUB_SHA" '.ok and .mode == "guest" and .revision == $sha'; then
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$VERSION"
+          docker logout ghcr.io
+      - name: Verify Zeabur rollout
+        run: |
+          for attempt in {1..75}; do
+            if curl -fsS --max-time 6 "https://opccoach.niumajunshi.com/api/health?rev=$GITHUB_SHA" |
+              jq -e --arg sha "$GITHUB_SHA" --arg version "$VERSION" '.ok and .mode == "guest" and .revision == $sha and .version == $version'; then
               curl -fsS --max-time 15 https://opccoach.niumajunshi.com/ | grep -q 'OPC Coach'
               exit 0
             fi
             sleep 12
           done
-          echo "::error::The live site has not switched to $GITHUB_SHA"
+          echo "::error::Zeabur has not switched to $GITHUB_SHA"
           exit 1
