@@ -38,3 +38,15 @@ jobs:
           fi
           commit=$(git commit-tree "$tree" "${parent[@]}" -m "Publish $GITHUB_SHA")
           git push origin "$commit:refs/heads/guest-dist"
+      - name: Verify live guest revision
+        run: |
+          for attempt in {1..30}; do
+            if curl --fail --silent --show-error --max-time 8 "https://opccoach.niumajunshi.com/api/health?rev=$GITHUB_SHA" |
+              jq -e --arg sha "$GITHUB_SHA" '.ok and .mode == "guest" and .revision == $sha'; then
+              curl -fsS --max-time 15 https://opccoach.niumajunshi.com/ | grep -q 'OPC Coach'
+              exit 0
+            fi
+            sleep 12
+          done
+          echo "::error::The live site has not switched to $GITHUB_SHA"
+          exit 1

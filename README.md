@@ -85,3 +85,11 @@ src/
 - 材料本轮不能追加/删除（Tab 6 只读）
 - PDF/MD 单文件 ≤ 10MB
 - 飞书/Notion/企微接入本轮不实现
+
+## 访客版自动发布
+
+推送到 `main` 后，GitHub Actions 运行 `npm ci --include=dev` 和 `npm run build -- --mode guest`，将静态页面和文件校验清单发布到 `guest-dist`。请勿手动修改这个分支。工作流最后检查线上版本是否等于本次提交。
+
+服务器上的 `server/guest-sync.mjs` 每 90 秒通过 GitHub 的公开只读接口检查更新，按需下载变化的文件并验证 SHA-256。全部就绪后切换目录，下载失败时继续提供已有版本。服务器需要 Node 22、Express、可写的持久目录 `/data` 和对 GitHub API 及原始文件的访问权限。更新程序由集群 ConfigMap 独立管理，修改该程序后需单独更新 ConfigMap 并滚动重启。自动发布只覆盖访客版静态站点。
+
+访客版的记录保存在本浏览器中，不含云端备份。常规 `npm run build` 仍构建完整版。回退访客版请在 main 上还原对应变更并推送，或在 Actions 中手动重新运行当前 main 的发布工作流以重试。
