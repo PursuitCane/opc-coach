@@ -33,8 +33,8 @@ jobs:
           grep -q '进入访客工作台' dist/assets/*.js
           echo "$GITHUB_SHA" > dist/version.txt
           rsync -rc --compare-dest="$PWD/public" dist/ compiled/
-          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.revision=$GITHUB_SHA -X main.version=$VERSION" -o guest-server deploy/guest/main.go
-          docker build -f deploy/guest/Dockerfile --build-arg REVISION="$GITHUB_SHA" -t "$IMAGE:$VERSION" .
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o guest-server deploy/guest/main.go
+          docker build -f deploy/guest/Dockerfile --build-arg VERSION="$VERSION" --build-arg REVISION="$GITHUB_SHA" -t "$IMAGE:$VERSION" .
           docker run -d --name guest-test -p 127.0.0.1:8080:8080 "$IMAGE:$VERSION"
           curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8080/api/health | jq -e --arg sha "$GITHUB_SHA" '.ok and .revision == $sha'
           curl -fsS http://127.0.0.1:8080/ | grep -q 'OPC Coach'

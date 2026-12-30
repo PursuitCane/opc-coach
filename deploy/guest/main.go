@@ -10,8 +10,8 @@ import (
     "strings"
 )
 
-var revision string
-var version string
+var revision = os.Getenv("SITE_REVISION")
+var version = os.Getenv("SITE_VERSION")
 
 func main() {
     port := os.Getenv("PORT")

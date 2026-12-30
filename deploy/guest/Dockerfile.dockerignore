@@ -2,3 +2,5 @@
 !public/
 !compiled/
 !guest-server
+public/share/
+public/share_download/
