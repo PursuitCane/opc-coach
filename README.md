@@ -88,8 +88,10 @@ src/
 
 ## 访客版自动发布
 
-推送到 `main` 后，GitHub Actions 运行 `npm ci --include=dev` 和 `npm run build -- --mode guest`，将静态页面和文件校验清单发布到 `guest-dist`。请勿手动修改这个分支。工作流最后检查线上版本是否等于本次提交。
+推送到 `main` 后，[GitHub Actions](https://github.com/PursuitCane/opc-coach/actions/workflows/guest.yml) 会编译访客版、启动容器测试首页和健康接口，再把镜像推送到私有的 `ghcr.io/pursuitcane/opc-coach-guest`。标签为 `1.0.<工作流运行编号>`，每次新发布都有独立编号。请勿在其他工作流中复用这些标签。
 
-服务器上的 `server/guest-sync.mjs` 每 90 秒通过 GitHub 的公开只读接口检查更新，按需下载变化的文件并验证 SHA-256。全部就绪后切换目录，下载失败时继续提供已有版本。服务器需要 Node 22、Express、可写的持久目录 `/data` 和对 GitHub API 及原始文件的访问权限。更新程序由集群 ConfigMap 独立管理，修改该程序后需单独更新 ConfigMap 并滚动重启。自动发布只覆盖访客版静态站点。
+Zeabur 集群中的 Keel 每分钟检查一次新版本。发现更高的补丁版本后，Keel 更新 `opccoach` 项目中的 `opc-coach` Deployment。新副本通过就绪检查后，集群再停止旧副本。凭据由集群的镜像拉取 Secret 管理，只需镜像读取权限。不要把凭据写入仓库。
 
-访客版的记录保存在本浏览器中，不含云端备份。常规 `npm run build` 仍构建完整版。回退访客版请在 main 上还原对应变更并推送，或在 Actions 中手动重新运行当前 main 的发布工作流以重试。
+[线上健康接口](https://opccoach.niumajunshi.com/api/health) 的 `revision` 是 Git 提交号，`version` 是发布标签。Actions 会核对两者并检查首页。发布后可在 [Zeabur](https://zeabur.niumajunshi.com/projects/opccoach) 查看运行副本和部署修订记录。若构建成功但验证超时，先查看镜像拉取事件和 Keel 日志。回退时在 main 还原相应变更并推送，以新版本号重新发布。
+
+访客数据仅保存在当前浏览器。常规 `npm run build` 仍构建完整版，线上访客版使用 `npm run build -- --mode guest`。原有文件同步分支和脚本不参与镜像发布。
